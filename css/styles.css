@@ -4768,6 +4768,13 @@ input {
   color: #ffffff;
 }
 
+.night-show-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin-top: 0.15rem;
+}
+
 .night-show-btn {
   width: 100%;
   min-height: 38px;
@@ -4848,6 +4855,12 @@ input {
   display: flex;
   flex-direction: column;
   gap: 0.45rem;
+}
+
+.show-picker-group-hint {
+  margin: -0.2rem 0 0;
+  font-size: 0.72rem;
+  color: var(--text-muted);
 }
 
 .show-role-chip--minions.is-selected,

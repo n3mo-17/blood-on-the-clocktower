@@ -455,11 +455,14 @@
         <label class="field-label" for="show-banner-input">Banner Text (Optional)</label>
         <div id="show-banner-presets" class="show-presets-row">
           <button type="button" class="preset-chip is-active" data-banner="">None</button>
+          <button type="button" class="preset-chip" data-banner="This is the Demon">This is the Demon</button>
+          <button type="button" class="preset-chip" data-banner="These are your Minions">These are your Minions</button>
           <button type="button" class="preset-chip" data-banner="These characters are not in play">Not in Play
             (Bluffs)</button>
           <button type="button" class="preset-chip" data-banner="This player is">This player is</button>
           <button type="button" class="preset-chip" data-banner="You are">You are</button>
           <button type="button" class="preset-chip" data-banner="One of these players is">1 of 2 Players Is</button>
+          <button type="button" class="preset-chip" data-banner="This character selected you">Selected You</button>
         </div>
         <input id="show-banner-input" type="text" class="text-input show-banner-input"
           placeholder="Optional heading shown above the role card(s)..." maxlength="70" />
@@ -467,7 +470,7 @@
 
       <div class="show-picker-section">
         <div class="show-picker-roles-head">
-          <span class="field-label">Select One or More Characters (<span id="show-selected-count">0</span>)</span>
+          <span class="field-label">Select Overarching Roles or Characters (<span id="show-selected-count">0</span>)</span>
           <div class="bluffs-card-actions">
             <button id="show-load-bluffs-btn" type="button" class="mini-action-btn">Load Demon Bluffs</button>
             <button id="show-clear-roles-btn" type="button"

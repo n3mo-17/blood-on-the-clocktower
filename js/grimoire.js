@@ -20,6 +20,15 @@
     demon: { label: 'Evil · Demon', faction: 'Evil' }
   };
 
+  const OVERARCHING_SHOW_ROLES = [
+    { id: '__type:townsfolk', name: 'Townsfolk', team: 'townsfolk', pill: 'Good · Overarching Role' },
+    { id: '__type:outsiders', name: 'Outsider', team: 'outsiders', pill: 'Good · Overarching Role' },
+    { id: '__type:minions', name: 'Minion', team: 'minions', pill: 'Evil · Overarching Role' },
+    { id: '__type:demon', name: 'Demon', team: 'demon', pill: 'Evil · Overarching Role' },
+    { id: '__align:good', name: 'Good', team: 'townsfolk', pill: 'Alignment' },
+    { id: '__align:evil', name: 'Evil', team: 'demon', pill: 'Alignment' }
+  ];
+
   const MOON_SVG =
     '<svg viewBox="0 0 24 24" fill="none"><path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>';
   const SUN_SVG =
@@ -1296,13 +1305,20 @@
           const c = getChar(m.roleId);
           return '#' + m.seat + ' ' + escapeHtml(m.name) + ' (' + escapeHtml(c ? c.name : m.roleId) + ')';
         }).join(', ') || 'None') +
+        '</div>' +
+        '<div class="night-show-actions">' +
+        '  <button type="button" id="night-show-demon-card-btn" class="btn-secondary night-show-btn">Show "This is the Demon" Card Full-Screen</button>' +
         '</div>';
+      doc.getElementById('night-show-demon-card-btn').addEventListener('click', function () {
+        launchShowOverlay(['__type:demon'], 'This is the Demon');
+      });
       return;
     }
 
     if (step.roleId === 'demon-info') {
       const chosen = Array.isArray(state.game.bluffs) ? state.game.bluffs : [];
       const lunaticPlayer = state.players.find(function (p) { return p.roleId === 'lunatic'; });
+      const minionBanner = minions.length === 1 ? 'This is your Minion' : 'These are your Minions';
 
       els.nightStepActionBox.hidden = false;
       els.nightStepActionBox.innerHTML =
@@ -1314,6 +1330,12 @@
         (lunaticPlayer
           ? '<div class="action-helper-line"><strong>Lunatic in play:</strong> #' + lunaticPlayer.seat + ' ' + escapeHtml(lunaticPlayer.name) + ' (point out to the real Demon!)</div>'
           : '') +
+        '<div class="night-show-actions">' +
+        '  <button type="button" id="night-show-minions-card-btn" class="btn-secondary night-show-btn">Show "' + minionBanner + '" Card Full-Screen</button>' +
+        (lunaticPlayer
+          ? '  <button type="button" id="night-show-lunatic-token-btn" class="btn-secondary night-show-btn">Show "This player is Lunatic" Card</button>'
+          : '') +
+        '</div>' +
         '<div class="action-helper-head">' +
         '  <strong>Choose 3 Bluffs (' + chosen.length + ' / 3)</strong>' +
         '  <div class="bluffs-card-actions">' +
@@ -1329,6 +1351,16 @@
           : '');
 
       renderBluffPickerGrid(doc.getElementById('night-bluff-picker-grid'));
+
+      doc.getElementById('night-show-minions-card-btn').addEventListener('click', function () {
+        launchShowOverlay(['__type:minions'], minionBanner);
+      });
+      const showLunaticBtn = doc.getElementById('night-show-lunatic-token-btn');
+      if (showLunaticBtn) {
+        showLunaticBtn.addEventListener('click', function () {
+          launchShowOverlay(['lunatic'], 'This player is');
+        });
+      }
 
       const rerollBtn = doc.getElementById('reroll-bluffs-btn');
       if (rerollBtn) {
@@ -1569,9 +1601,17 @@
       const believed = step.player && step.player.believedRoleId ? getChar(step.player.believedRoleId) : null;
       els.nightStepActionBox.hidden = false;
       if (state.game.dayNumber === 1) {
+        const expectedMinions = Scripts.getRoleDistribution(state.playerCount).minions;
+        const fakeMinionBanner = expectedMinions === 1 ? 'This is your Minion' : 'These are your Minions';
         els.nightStepActionBox.innerHTML =
           '<div class="action-helper-line"><strong>Believes they are:</strong> <span class="helper-highlight">' + escapeHtml(believed ? believed.name : 'Demon') + '</span></div>' +
-          '<button type="button" id="night-open-show-btn" class="btn-secondary night-show-btn">Show Fake Bluffs...</button>';
+          '<div class="night-show-actions">' +
+          '  <button type="button" id="night-lunatic-minions-btn" class="btn-secondary night-show-btn">Show "' + fakeMinionBanner + '" Card</button>' +
+          '  <button type="button" id="night-open-show-btn" class="btn-secondary night-show-btn">Show Fake Bluffs...</button>' +
+          '</div>';
+        doc.getElementById('night-lunatic-minions-btn').addEventListener('click', function () {
+          launchShowOverlay(['__type:minions'], fakeMinionBanner);
+        });
         doc.getElementById('night-open-show-btn').addEventListener('click', function () {
           openShowPicker({ presetBanner: 'These characters are not in play', presetRoles: [] });
         });
@@ -2624,7 +2664,7 @@
     }
 
     if (target.roleId === 'no-dashii') {
-      const ndNeighbors = computeNoDashiiTownsfolkNeighbors(val);
+      const ndNeighbors = computeNoDashiiTownsfolkNeighbors(idx);
       if (ndNeighbors.cw) ndNeighbors.cw.poisoned = false;
       if (ndNeighbors.ccw) ndNeighbors.ccw.poisoned = false;
     }
@@ -2854,6 +2894,61 @@
     });
   }
 
+  function getShowCardItem(id) {
+    const overarching = OVERARCHING_SHOW_ROLES.find(function (item) {
+      return item.id === id;
+    });
+    if (overarching) {
+      return overarching;
+    }
+    const char = getChar(id);
+    if (!char) return null;
+    const teamInfo = TEAM_DISPLAY[char.team] || TEAM_DISPLAY.townsfolk;
+    return {
+      id: char.id,
+      name: char.name,
+      team: char.team,
+      pill: teamInfo.label
+    };
+  }
+
+  function appendShowPickerGroup(title, hint, items, inPlayMap) {
+    const wrap = doc.createElement('div');
+    wrap.className = 'show-picker-group';
+
+    const headHtml =
+      '<h3 class="roster-summary-heading">' + escapeHtml(title) + '</h3>' +
+      (hint ? '<p class="show-picker-group-hint">' + escapeHtml(hint) + '</p>' : '');
+    wrap.innerHTML = headHtml;
+
+    const grid = doc.createElement('div');
+    grid.className = 'bluff-picker-grid';
+
+    items.forEach(function (item) {
+      const isSelected = state.showPickerRoles.indexOf(item.id) !== -1;
+      const btn = doc.createElement('button');
+      btn.type = 'button';
+      btn.className = 'bluff-pick-chip show-role-chip--' + item.team;
+      if (isSelected) btn.classList.add('is-selected');
+      btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+      btn.innerHTML =
+        '<span>' + escapeHtml(item.name) + '</span>' +
+        (inPlayMap && inPlayMap[item.id] ? '<span class="in-play-dot" title="In play" aria-label="In play"></span>' : '');
+
+      btn.addEventListener('click', function () {
+        const idx = state.showPickerRoles.indexOf(item.id);
+        if (idx !== -1) state.showPickerRoles.splice(idx, 1);
+        else state.showPickerRoles.push(item.id);
+        renderShowPickerGroups();
+      });
+
+      grid.appendChild(btn);
+    });
+
+    wrap.appendChild(grid);
+    els.showPickerGroups.appendChild(wrap);
+  }
+
   function renderShowPickerGroups() {
     const details = getScriptDetails();
     if (!details || !Array.isArray(details.characters)) return;
@@ -2870,40 +2965,17 @@
 
     els.showPickerGroups.innerHTML = '';
 
+    appendShowPickerGroup(
+      'Overarching Roles & Alignments',
+      'Show a character type or alignment without revealing a specific role.',
+      OVERARCHING_SHOW_ROLES,
+      null
+    );
+
     groups.forEach(function (g) {
       const chars = details.characters.filter(function (c) { return c.team === g.id; });
       if (!chars.length) return;
-
-      const wrap = doc.createElement('div');
-      wrap.className = 'show-picker-group';
-      wrap.innerHTML = '<h3 class="roster-summary-heading">' + escapeHtml(g.label) + '</h3>';
-
-      const grid = doc.createElement('div');
-      grid.className = 'bluff-picker-grid';
-
-      chars.forEach(function (c) {
-        const isSelected = state.showPickerRoles.indexOf(c.id) !== -1;
-        const btn = doc.createElement('button');
-        btn.type = 'button';
-        btn.className = 'bluff-pick-chip show-role-chip--' + c.team;
-        if (isSelected) btn.classList.add('is-selected');
-        btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
-        btn.innerHTML =
-          '<span>' + escapeHtml(c.name) + '</span>' +
-          (inPlayMap[c.id] ? '<span class="in-play-dot" title="In play" aria-label="In play"></span>' : '');
-
-        btn.addEventListener('click', function () {
-          const idx = state.showPickerRoles.indexOf(c.id);
-          if (idx !== -1) state.showPickerRoles.splice(idx, 1);
-          else state.showPickerRoles.push(c.id);
-          renderShowPickerGroups();
-        });
-
-        grid.appendChild(btn);
-      });
-
-      wrap.appendChild(grid);
-      els.showPickerGroups.appendChild(wrap);
+      appendShowPickerGroup(g.label, '', chars, inPlayMap);
     });
 
     els.showSelectedCount.textContent = String(state.showPickerRoles.length);
@@ -2935,6 +3007,11 @@
   function launchShowOverlay(roleIds, bannerText) {
     if (!Array.isArray(roleIds) || roleIds.length === 0) return;
 
+    const cards = roleIds
+      .map(function (id) { return getShowCardItem(id); })
+      .filter(Boolean);
+    if (cards.length === 0) return;
+
     const cleanedBanner = typeof bannerText === 'string' ? bannerText.trim() : '';
     if (cleanedBanner) {
       els.showOverlayBanner.textContent = cleanedBanner;
@@ -2945,17 +3022,14 @@
     }
 
     els.showOverlayCards.innerHTML = '';
-    els.showOverlayCards.dataset.count = String(Math.min(roleIds.length, 4));
+    els.showOverlayCards.dataset.count = String(Math.min(cards.length, 4));
 
-    roleIds.forEach(function (id) {
-      const char = getChar(id);
-      if (!char) return;
-      const teamInfo = TEAM_DISPLAY[char.team] || TEAM_DISPLAY.townsfolk;
+    cards.forEach(function (item) {
       const card = doc.createElement('article');
-      card.className = 'overlay-role-card overlay-role-card--' + char.team;
+      card.className = 'overlay-role-card overlay-role-card--' + item.team;
       card.innerHTML =
-        '<span class="reveal-team-pill">' + escapeHtml(teamInfo.label) + '</span>' +
-        '<h2 class="overlay-role-name">' + escapeHtml(char.name) + '</h2>';
+        '<span class="reveal-team-pill">' + escapeHtml(item.pill) + '</span>' +
+        '<h2 class="overlay-role-name">' + escapeHtml(item.name) + '</h2>';
       els.showOverlayCards.appendChild(card);
     });
 
